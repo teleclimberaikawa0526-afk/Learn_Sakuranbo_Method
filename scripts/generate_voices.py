@@ -86,7 +86,7 @@ def collect_phrases() -> list[str]:
     for miles in range(0, 31):
         phrases.add(f"ぜんぶ クリアしたよ！{miles}マイル ゲット！すごいね！")
     phrases.add("こんかいの マイルは うしなわれますが、それで いいですか？")
-    phrases.add("ブロックを表示させずに解けば、2倍の2マイルたまるよ")
+    phrases.add("ブロックを表示させずに解けば、2倍の2マイルたまるよ。じぶんの ゆびで けいさんしてみよう")
 
     # 4. Gacha train unlock & Zukan description phrases from trains.ts
     if os.path.exists(TRAINS_TS):

@@ -13,7 +13,8 @@ interface GameScreenProps {
 }
 
 const EXIT_CONFIRM_SPEECH = 'こんかいの マイルは うしなわれますが、それで いいですか？';
-const BLOCK_HINT_SPEECH = 'ブロックを表示させずに解けば、2倍の2マイルたまるよ';
+const BLOCK_HINT_SPEECH =
+  'ブロックを表示させずに解けば、2倍の2マイルたまるよ。じぶんの ゆびで けいさんしてみよう';
 
 export const GameScreen: React.FC<GameScreenProps> = ({
   initialSession,
@@ -227,7 +228,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       saveProgress({ hasSeenBlockHint: true });
       setFeedback({
         type: 'info',
-        text: 'ブロックを ひょうじさせずに とけば、2ばいの 2マイル たまるよ！',
+        text: 'ブロックを ひょうじさせずに とけば、2ばいの 2マイル たまるよ。じぶんの ゆびで けいさんしてみよう！',
       });
       voiceGuide.speak(BLOCK_HINT_SPEECH);
       return;
