@@ -13,6 +13,7 @@ interface GameScreenProps {
 }
 
 const EXIT_CONFIRM_SPEECH = 'こんかいの マイルは うしなわれますが、それで いいですか？';
+const BLOCK_HINT_SPEECH = 'ブロックを表示させずに解けば、2倍の2マイルたまるよ';
 
 export const GameScreen: React.FC<GameScreenProps> = ({
   initialSession,
@@ -25,17 +26,23 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [qIndex, setQIndex] = useState(initialSession.qIndex);
   const [step, setStep] = useState<StepIndex>(initialSession.step);
   const [earnedMiles, setEarnedMiles] = useState(initialSession.earnedMiles);
-  const [stepHadMistake, setStepHadMistake] = useState(initialSession.stepHadMistake);
-  const [showBlocks, setShowBlocks] = useState(initialSession.showBlocks);
+  const [stepHadMistake, setStepHadMistake] = useState(Boolean(initialSession.stepHadMistake));
+  const [stepUsedBlocks, setStepUsedBlocks] = useState(Boolean(initialSession.stepUsedBlocks));
+  const [hasSeenBlockHint, setHasSeenBlockHint] = useState(
+    Boolean(initialSession.hasSeenBlockHint)
+  );
+  const [isHoldingBlocks, setIsHoldingBlocks] = useState(false);
 
   const [isQuestionDone, setIsQuestionDone] = useState(false);
   const [isStepSolved, setIsStepSolved] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'correct' | 'wrong'; text: string } | null>(
-    null
-  );
+  const [feedback, setFeedback] = useState<{
+    type: 'correct' | 'wrong' | 'info';
+    text: string;
+  } | null>(null);
   const [shakeSlot, setShakeSlot] = useState(false);
   const [milePopKey, setMilePopKey] = useState(0);
+  const [milePopText, setMilePopText] = useState('+1 マイル!');
   const [showMilePop, setShowMilePop] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
@@ -60,7 +67,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         step,
         earnedMiles,
         stepHadMistake,
-        showBlocks,
+        stepUsedBlocks,
+        hasSeenBlockHint,
         ...overrides,
       });
     },
@@ -71,7 +79,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       step,
       earnedMiles,
       stepHadMistake,
-      showBlocks,
+      stepUsedBlocks,
+      hasSeenBlockHint,
       onUpdateSession,
     ]
   );
@@ -99,6 +108,25 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     };
   }, [qIndex, step, isQuestionDone, showExitConfirm, speakCurrentStep]);
 
+  // Release hold-to-show blocks reliably when pointer is lifted anywhere or window loses focus
+  useEffect(() => {
+    if (!isHoldingBlocks) return;
+
+    const release = () => {
+      setIsHoldingBlocks(false);
+    };
+
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', release);
+
+    return () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('blur', release);
+    };
+  }, [isHoldingBlocks]);
+
   // Intercept browser / mobile hardware Back navigation so user gets the confirmation dialog
   useEffect(() => {
     if (!window.history.state?.sakuranboGameGuard) {
@@ -107,9 +135,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
     const handlePopState = () => {
       if (isExitingRef.current) return;
-      // Re-push guard so the page stays on GameScreen while showing confirmation
       window.history.pushState({ sakuranboGameGuard: true }, '');
       sound.playClick();
+      setIsHoldingBlocks(false);
       setShowExitConfirm(true);
       voiceGuide.speak(EXIT_CONFIRM_SPEECH);
     };
@@ -117,6 +145,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         sound.unlock();
+      } else {
+        setIsHoldingBlocks(false);
       }
     };
 
@@ -146,6 +176,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
   const openExitConfirm = () => {
     sound.playClick();
+    setIsHoldingBlocks(false);
     setShowExitConfirm(true);
     voiceGuide.speak(EXIT_CONFIRM_SPEECH);
   };
@@ -185,20 +216,53 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     voiceGuide.speak(currentStepGuide.speechText);
   };
 
+  const handleBlockPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (isTransitioning || isQuestionDone || showExitConfirm) return;
+    e.preventDefault();
+    sound.playClick();
+
+    // First press: do not show blocks, announce 2x mile rule
+    if (!hasSeenBlockHint) {
+      setHasSeenBlockHint(true);
+      saveProgress({ hasSeenBlockHint: true });
+      setFeedback({
+        type: 'info',
+        text: 'ブロックを ひょうじさせずに とけば、2ばいの 2マイル たまるよ！',
+      });
+      voiceGuide.speak(BLOCK_HINT_SPEECH);
+      return;
+    }
+
+    // 2nd press onwards: show blocks while held down, and mark step as block-assisted (1 mile)
+    setIsHoldingBlocks(true);
+    if (!stepUsedBlocks) {
+      setStepUsedBlocks(true);
+      saveProgress({ stepUsedBlocks: true });
+    }
+  };
+
   const handleNumberInput = (val: number) => {
     if (isTransitioning || isQuestionDone || showExitConfirm) return;
 
     if (val === currentStepGuide.correctValue) {
       setIsTransitioning(true);
       setIsStepSolved(true);
+      setIsHoldingBlocks(false);
 
-      // Only award +1 session mile if the user did not make any mistake on this step
-      const milesForThisStep = stepHadMistake ? 0 : 1;
+      // 0 miles if mistake occurred, 1 mile if blocks were shown, 2 miles if solved without blocks!
+      const milesForThisStep = stepHadMistake ? 0 : stepUsedBlocks ? 1 : 2;
       const nextEarnedMiles = earnedMiles + milesForThisStep;
 
-      if (milesForThisStep > 0) {
+      if (milesForThisStep === 2) {
+        setFeedback({ type: 'correct', text: 'せいかい！ 2ばいの +2 マイル！' });
+        setEarnedMiles(nextEarnedMiles);
+        setMilePopText('+2 マイル!');
+        setMilePopKey((prev) => prev + 1);
+        setShowMilePop(true);
+      } else if (milesForThisStep === 1) {
         setFeedback({ type: 'correct', text: 'せいかい！ +1 マイル！' });
         setEarnedMiles(nextEarnedMiles);
+        setMilePopText('+1 マイル!');
         setMilePopKey((prev) => prev + 1);
         setShowMilePop(true);
       } else {
@@ -217,6 +281,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           saveProgress({
             earnedMiles: nextEarnedMiles,
             stepHadMistake: false,
+            stepUsedBlocks: false,
             isCompletedPendingCommit: true,
           });
         } else {
@@ -225,6 +290,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             step: 0,
             earnedMiles: nextEarnedMiles,
             stepHadMistake: false,
+            stepUsedBlocks: false,
           });
         }
       } else {
@@ -233,6 +299,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           step: (step + 1) as StepIndex,
           earnedMiles: nextEarnedMiles,
           stepHadMistake: false,
+          stepUsedBlocks: false,
         });
       }
 
@@ -241,6 +308,8 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setShowMilePop(false);
         setFeedback(null);
         setStepHadMistake(false);
+        setStepUsedBlocks(false);
+        setIsHoldingBlocks(false);
         setIsStepSolved(false);
 
         if (isLastStep) {
@@ -336,28 +405,38 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           </div>
           {showMilePop && (
             <div key={milePopKey} className="mile-float-pop">
-              +1 マイル!
+              {milePopText}
             </div>
           )}
         </div>
       </div>
 
-      {/* Controls row: Voice & Blocks */}
+      {/* Controls row: 2x Mile Bonus Status, Voice, Hold-to-Show Blocks */}
       <div className="assist-bar">
-        <button className={`assist-chip ${voiceEnabled ? 'on' : 'off'}`} onClick={toggleVoice}>
-          {voiceEnabled ? '🔊 こえ ON' : '🔇 こえ OFF'}
-        </button>
-        <button
-          className={`assist-chip ${showBlocks ? 'on' : 'off'}`}
-          onClick={() => {
-            sound.playClick();
-            const next = !showBlocks;
-            setShowBlocks(next);
-            saveProgress({ showBlocks: next });
-          }}
-        >
-          {showBlocks ? '🧱 ブロック ON' : '🧱 ブロック OFF'}
-        </button>
+        <div className={`bonus-pill ${stepUsedBlocks || stepHadMistake ? 'used' : 'active'}`}>
+          {stepHadMistake
+            ? 'おしい！（つぎのステップで 2マイル！）'
+            : stepUsedBlocks
+            ? '🧱 ブロック使用（せいかいで +1マイル）'
+            : '✨ ブロックなし 2ばい中（+2マイル！）'}
+        </div>
+
+        <div className="assist-actions">
+          <button className={`assist-chip ${voiceEnabled ? 'on' : 'off'}`} onClick={toggleVoice}>
+            {voiceEnabled ? '🔊 こえ ON' : '🔇 こえ OFF'}
+          </button>
+          <button
+            type="button"
+            className={`assist-chip block-hold-btn ${isHoldingBlocks ? 'holding' : 'off'}`}
+            onPointerDown={handleBlockPointerDown}
+            onPointerUp={() => setIsHoldingBlocks(false)}
+            onPointerCancel={() => setIsHoldingBlocks(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            disabled={isTransitioning || isQuestionDone || showExitConfirm}
+          >
+            {isHoldingBlocks ? '🧱 ひょうじちゅう' : '🧱 おして ブロック'}
+          </button>
+        </div>
       </div>
 
       {/* Voice Guide Bubble */}
@@ -367,7 +446,15 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           <div className="guide-step-tag">ステップ {step + 1}</div>
           <div className="guide-message">
             {feedback ? (
-              <span className={feedback.type === 'correct' ? 'msg-correct' : 'msg-wrong'}>
+              <span
+                className={
+                  feedback.type === 'correct'
+                    ? 'msg-correct'
+                    : feedback.type === 'info'
+                    ? 'msg-info'
+                    : 'msg-wrong'
+                }
+              >
                 {feedback.text}
               </span>
             ) : (
@@ -389,7 +476,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         </button>
       </div>
 
-      {/* Main workspace: Sakuranbo Diagram + Optional Blocks */}
+      {/* Main workspace: Sakuranbo Diagram + Optional Hold-to-Show Blocks */}
       <div className="learning-stage">
         <div className="learning-stage-inner">
           <SakuranboDiagram
@@ -400,7 +487,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
             shakeSlot={shakeSlot}
           />
 
-          {showBlocks && (
+          {isHoldingBlocks && (
             <BlockVisualizer
               question={currentQuestion}
               step={step}

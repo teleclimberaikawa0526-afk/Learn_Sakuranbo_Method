@@ -61,6 +61,7 @@ export interface ActiveSession {
   step: StepIndex;
   earnedMiles: number;
   stepHadMistake: boolean;
-  showBlocks: boolean;
+  stepUsedBlocks: boolean;
+  hasSeenBlockHint: boolean;
   isCompletedPendingCommit?: boolean;
 }

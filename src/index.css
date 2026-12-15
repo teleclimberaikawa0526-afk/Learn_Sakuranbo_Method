@@ -372,9 +372,37 @@ body {
 /* Assist Toggles */
 .assist-bar {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.assist-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.bonus-pill {
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.bonus-pill.active {
+  background: #fef9c3;
+  color: #b45309;
+  border: 2px solid #facc15;
+}
+
+.bonus-pill.used {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 2px solid #cbd5e1;
 }
 
 .assist-chip {
@@ -397,6 +425,23 @@ body {
   background: #e2e8f0;
   color: #64748b;
   border-color: #cbd5e1;
+}
+
+.block-hold-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.block-hold-btn.holding {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-color: #60a5fa;
+  transform: scale(0.97);
+}
+
+.msg-info {
+  color: #0284c7;
 }
 
 /* Voice Guide Bubble */

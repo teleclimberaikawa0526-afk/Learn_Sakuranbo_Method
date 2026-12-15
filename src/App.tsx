@@ -97,7 +97,8 @@ function App() {
       step: 0,
       earnedMiles: 0,
       stepHadMistake: false,
-      showBlocks: true,
+      stepUsedBlocks: false,
+      hasSeenBlockHint: false,
     };
     persistSession(newSession);
     setGameState('playing');

@@ -82,10 +82,11 @@ def collect_phrases() -> list[str]:
                 phrases.add(f"やったー！こたえは {r(ans)}！だいせいかい！")
                 phrases.add(f"おしい！のこった {r(inter)} こ と、{r(cr)} こ を ぜんぶ かぞえてみよう。")
 
-    # 3. Result screen & navigation confirmation phrases
+    # 3. Result screen & navigation confirmation & block hint phrases
     for miles in range(0, 31):
         phrases.add(f"ぜんぶ クリアしたよ！{miles}マイル ゲット！すごいね！")
     phrases.add("こんかいの マイルは うしなわれますが、それで いいですか？")
+    phrases.add("ブロックを表示させずに解けば、2倍の2マイルたまるよ")
 
     # 4. Gacha train unlock & Zukan description phrases from trains.ts
     if os.path.exists(TRAINS_TS):
@@ -113,6 +114,21 @@ def make_pronounceable(text: str) -> str:
         ("東武 次世代新型特急", "とうぶ じせだい しんがたとっきゅう"),
         ("N700S", "エヌななひゃくエス"),
         ("Laview（ラビュー）", "ラビュー"),
+        ("イーストアイ (E926形)", "イーストアイ イーきゅうにーろくがた"),
+        ("E2系 やまびこ", "イーにけい やまびこ"),
+        ("N700系 さくら・みずほ", "エヌななひゃくけい さくら みずほ"),
+        ("EF210形 桃太郎", "イーエフにひゃくじゅうがた ももたろう"),
+        ("EH500形 金太郎", "イーエイチごひゃくがた きんたろう"),
+        ("スーパーレールカーゴ (M250系)", "スーパーレールカーゴ エムにひゃくごじゅっけい"),
+        ("DF200形 レッドベア", "ディーエフにひゃくがた レッドベア"),
+        ("なごみ（和） E655系", "なごみ イーろっぴゃくごじゅうごけい"),
+        ("36ぷらす3", "さんじゅうろく ぷらす さん"),
+        ("特急 A列車で行こう", "とっきゅう エーれっしゃでいこう"),
+        ("2700系 特急南風", "にせんななひゃっけい とっきゅうなんぷう"),
+        ("SL銀河", "エスエル ぎんが"),
+        ("WEST EXPRESS 銀河", "ウエストエクスプレス ぎんが"),
+        ("383系 特急しなの", "さんびゃくはちじゅうさんけい とっきゅうしなの"),
+        ("SL冬の湿原号", "エスエル ふゆのしつげんごう"),
     ]
     out = text
     for src, dst in replacements:
